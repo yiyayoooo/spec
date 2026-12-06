@@ -64,6 +64,24 @@
 
 已知缺口：未部署真实 ASR/TTS 模型，未接 LiveKit 实时流；浏览器语音依赖 Chrome/Edge；首字延迟目标（<1.5s）待真实模型压测。
 
+## v1.2 — 本地语音运行时（2026-12-06）
+
+范围：
+
+- 新增 `services/voice-local`：faster-whisper（默认 `tiny.en`，CPU int8）做 ASR，edge-tts 做 TTS，暴露 OpenAI 兼容 `audio/transcriptions` / `audio/speech`。
+- 音频用 PyAV 自行解码为 16 kHz 单声道，绕开 faster-whisper 的文件解码路径；首次转写下载模型（约 75 MB）。
+- `scripts/voice-local.sh` 启动在 `127.0.0.1:12002`；API 通过 `VOICE_ASR_*` / `VOICE_TTS_*` 指向它。
+- 文档补充本地语音安装、环境变量与 curl 冒烟测试；版本升到 1.2.0。
+
+验证：
+
+- 本地服务：TTS 0.99s / 21 KB；同一段音频 ASR 0.91s，转写文本完全一致。
+- 经 API：TTS 497 ms、ASR 364 ms，TTS→ASR 往返 887 ms。
+- 浏览器 `/voice`：状态显示服务端 `whisper-tiny.en` / `edge-tts`；一轮对话 TTS 709 ms，总计 812 ms。
+- `pytest -q` 23 passed（SQLite 与 PostgreSQL）。
+
+已知缺口：edge-tts 依赖微软在线服务；`tiny.en` 只覆盖英文；仍是 HTTP 整段请求，没有流式与 LiveKit；未做并发与长音频压测。
+
 ## 接下来 6 周
 
 | 周 | 目标 | 退出标准 |
