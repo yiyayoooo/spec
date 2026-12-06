@@ -1,0 +1,10 @@
+# Copy to ~/.metagpt/config2.yaml and fill in real values.
+# Never commit real keys.
+llm:
+  api_type: "openai"          # any OpenAI-compatible endpoint
+  model: "gpt-4o-mini"
+  base_url: "https://api.openai.com/v1"
+  api_key: "sk-replace-me"
+  timeout: 120
+  max_token: 4096
+  temperature: 0.3
