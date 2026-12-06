@@ -45,6 +45,25 @@
 
 已知缺口：邮件仍是 dev token 返回；限流是单实例内存；LLM 默认未配置；Docker 镜像未在沙箱实跑；语音仍依赖浏览器。
 
+## v1.1 — 语音链路第一段：ASR/TTS 适配器与 POC（2026-12-06）
+
+范围：
+
+- 后端 `voice.py`：OpenAI 兼容 `audio/transcriptions` 与 `audio/speech`，未配置/超时/异常返回 `None`。
+- 接口：`/api/voice/status`、`/api/voice/transcribe`（base64 音频，8 MB 上限）、`/api/voice/tts`（400 字上限），返回 `latency_ms` 与 `source`。
+- 前端 `/voice`：录音 → ASR → 陪练 → TTS，展示最近 5 轮 ASR / 对话 / TTS / 总计延迟；服务端未配置时自动退回浏览器识别与朗读。
+- 配置：`VOICE_ASR_*`、`VOICE_TTS_*` 写入 `.env.example` 与 compose；README/AGENTS/契约同步。
+- 测试：新增 3 例（状态、成功链路、错误与降级），共 23 例。
+
+验证：
+
+- `pytest -q` 23 passed，SQLite 与 PostgreSQL 各一遍。
+- `next build` 通过，新增 `/voice`。
+- 浏览器实测：打开 `/voice` 自动开始 Alex 对话，文字发送成功，延迟表记录 0 / 33 / 浏览器 / 33 ms。
+- 服务端 ASR/TTS 当前未配置，POC 走浏览器语音；provider 路径由本地 stub 服务测试覆盖。
+
+已知缺口：未部署真实 ASR/TTS 模型，未接 LiveKit 实时流；浏览器语音依赖 Chrome/Edge；首字延迟目标（<1.5s）待真实模型压测。
+
 ## 接下来 6 周
 
 | 周 | 目标 | 退出标准 |
