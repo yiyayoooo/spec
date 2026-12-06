@@ -25,6 +25,26 @@
 
 已知缺口：SQLite；无邮箱验证/找回密码/限流；AI 仍是脚本；语音依赖 Chrome/Edge；支付为模拟；Docker 未在沙箱实跑。
 
+## v1.0 — 账号硬化、内容后台与 LLM 陪练（2026-12-06）
+
+范围：
+
+- 数据层：SQLite / PostgreSQL 双 dialect，`DATABASE_URL` 切换；`scripts/migrate_sqlite_to_pg.py` 迁移旧数据并重置序列。
+- 账号：邮箱验证 token、忘记密码 / 重置、修改密码、退出其他设备；登录/验证接口内存滑动窗口限流；管理员角色与种子账号。
+- 内容后台：课程 CRUD、草稿/发布、公开目录只返回已发布课程；`/admin/content` 编辑器（JSON 活动、学习目标、轨道/排序）。
+- LLM 陪练：OpenAI 兼容 `chat/completions` 适配器，三角色 prompt，返回 `source=llm|script`；未配置或超时/异常自动降级脚本。
+- 部署：`docker-compose.yml` 增加 Postgres 与健康检查；演示环境已从 SQLite 迁到本地 PostgreSQL。
+- 前端：`/account`（验证状态、会话、改密）、`/reset`（忘记密码/重置/验证三合一）、`/admin/content`；导航与登录页接入。
+
+验证：
+
+- `pytest -q` 20 passed，SQLite 与 PostgreSQL 各跑一遍。
+- `next build` 通过，新增 `/account`、`/reset`、`/admin/content`。
+- 浏览器实测：发送验证 → 验证成功（账户显示“已验证”）、管理员登录 → 课程列表 12 节 → 编辑保存成功、演示用户重新登录。
+- 演示数据迁移：7 用户 / 12 课程 / 1 模考 / 5 条每日活动保留。
+
+已知缺口：邮件仍是 dev token 返回；限流是单实例内存；LLM 默认未配置；Docker 镜像未在沙箱实跑；语音仍依赖浏览器。
+
 ## 接下来 6 周
 
 | 周 | 目标 | 退出标准 |
