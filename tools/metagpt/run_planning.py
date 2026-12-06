@@ -20,10 +20,10 @@ ROUNDS = {
     1: {
         "title": "问题定义与 MVP 范围",
         "idea": (
-            "YiYaYo: a voice-first language learning product for children aged 4-12, "
-            "where learners talk to a virtual companion in real time. Platforms: iOS, "
-            "Android, H5 website, admin console. Define the problem, personas, "
-            "competitive position and an MVP scope that can ship in 6 months."
+            "YiYaYo: a voice-first English learning product for adults in mainland China "
+            "and the Chinese diaspora, focused on exam prep (kaoyan), workplace and travel "
+            "scenarios. Platforms: iOS, Android, H5 website, admin console. Define the "
+            "problem, personas, competitive position and an MVP scope that can ship in 7 months."
         ),
         "roles": [
             {
@@ -43,9 +43,10 @@ ROUNDS = {
     2: {
         "title": "课件体系与内容策略",
         "idea": (
-            "Design the YiYaYo curriculum: CEFR-aligned levels for ages 4-12, an 8-minute "
-            "lesson template, activity types, content sourcing (original / licensed / public "
-            "domain), and copyright red lines for Duolingo, New Concept English, BBC and films."
+            "Design the YiYaYo adult curriculum: kaoyan / workplace / travel / daily tracks, "
+            "a 10-minute lesson template, activity types (shadowing, retell, mock exam), "
+            "content sourcing and copyright red lines for exam papers, Duolingo, "
+            "New Concept English, BBC and films."
         ),
         "roles": [
             {
@@ -71,9 +72,10 @@ ROUNDS = {
     3: {
         "title": "技术架构与实时语音链路",
         "idea": (
-            "Design the YiYaYo platform: Flutter app, Next.js web/admin, Go api-server, "
-            "Python ai-orchestrator, LiveKit realtime audio, PostgreSQL/Redis/ClickHouse/NATS/R2, "
-            "Kubernetes with Helm and Argo CD, Cloudflare at the edge. "
+            "Design the YiYaYo platform for two regions (mainland China and global): Flutter app, "
+            "Next.js web/admin, Go api-server, Python ai-orchestrator, self-hosted LiveKit, "
+            "self-hosted SenseVoice/FunASR + Qwen2.5 (vLLM) + CosyVoice2 on GPU, "
+            "PostgreSQL/Redis/ClickHouse/NATS, OSS/R2, Kubernetes with Helm and Argo CD. "
             "Target end-to-end voice latency P95 <= 1.2s for 10k DAU."
         ),
         "roles": [
@@ -100,8 +102,8 @@ ROUNDS = {
     4: {
         "title": "路线图、质量门禁与交付拆分",
         "idea": (
-            "Turn the product and architecture decisions into a 26-week roadmap with "
-            "milestones, release gates, risk register and OpenSpec change breakdown."
+            "Turn the product and architecture decisions into a 30-week dual-market roadmap "
+            "with milestones, release gates, risk register and OpenSpec change breakdown."
         ),
         "roles": [
             {

@@ -1,21 +1,17 @@
-# 虚拟 AI 伙伴（YiYi / YaYo）设计
+# 虚拟 AI 陪练设计（v0.2 · 成人向 · 自建开源）
 
 > 关联：`openspec/changes/yiyayo-foundation/specs/voice-tutor/spec.md`
-> 实现：`services/ai-orchestrator` + LiveKit Agent Worker
+> 实现：`services/ai-orchestrator` + LiveKit Agent Worker + 自建推理服务
 
-## 1. 角色设定
+## 1. 角色模式
 
-| 角色 | 形象 | 性格 | 适用 |
+| 模式 | 角色 | 场景 | 风格 |
 |---|---|---|---|
-| YiYi | 圆润的黄色小生物 | 好奇、爱提问、偶尔"听不懂"请求帮助 | 4–6 岁 |
-| YaYo | 蓝色、稍年长 | 幽默、爱挑战、会给小任务 | 7–12 岁 |
+| 考官 Sam | 严肃、按评分标准追问 | 考研复试、雅思口语 Part 3 | 直接、少安慰、给分项反馈 |
+| 同事 Alex | 友好、会打断、会追问 | 会议、汇报、面试 | 自然、成人语速、偶尔反问 |
+| 旅伴 Mia | 耐心、会用简单词重复 | 机场、酒店、餐厅 | 慢速、可切换中英提示 |
 
-设计原则：
-
-1. **不做权威老师**：不评判、不说"你错了"，用"我也许听错了，你是说……？"的方式纠错。
-2. **主动求助**：让孩子教它，制造"我比它厉害"的成就感。
-3. **短句 + 高重复**：A1 以下每句 ≤ 8 词，核心句型每课重复 ≥ 3 次。
-4. **情绪可见**：语气、音效、表情动画与对话内容一致。
+成人向原则：**可以明确指出错误**，但必须先完成沟通目标再纠错；单轮最多两处纠正。
 
 ## 2. 对话状态机
 
@@ -25,79 +21,83 @@ idle → connecting → listening ⇄ thinking → speaking → listening
                         └──── barge-in ────────┘
 ```
 
-- `listening`：VAD 检测语音起止；端点 300–400ms。
-- `thinking`：ASR partial → LLM 流式 → 首句切分。
-- `speaking`：TTS 流式播放；检测到用户说话即 barge-in。
-- 任意状态超时（> 8s 无输入）→ 主动提示或结束本轮。
+- `listening`：VAD 端点 300–400ms；支持长停顿（成人思考）。
+- `thinking`：ASR partial → LLM 流式 → 按句切分。
+- `speaking`：流式 TTS；用户开口即 barge-in（300ms 内停止）。
+- 超时 8s 无输入 → 复述问题或给提示。
 
-## 3. Prompt 架构
+## 3. 自建推理栈
 
-四层，优先级从高到低：
+| 环节 | 模型/组件 | 部署 | 说明 |
+|---|---|---|---|
+| ASR | SenseVoice-Small / FunASR Paraformer | Triton 或 FunASR runtime，GPU | 中英混说友好；流式输出 |
+| 端点检测 | Silero VAD | CPU/GPU | 与 ASR 并行 |
+| LLM | Qwen2.5-14B-Instruct（主）/ 7B（轻量轮次） | vLLM，GPU | 量化 INT8/AWQ 降显存 |
+| TTS | CosyVoice2（流式） | Triton/自研服务，GPU | 美音/英音音色；支持中英混读 |
+| 编排 | LiveKit Agents（Python） | K8s Deployment | 插件化适配层，可切云 API |
+| 降级 | 云 ASR/LLM/TTS | 外网 | 自建故障时 30 秒内切换 |
 
-1. **安全层（不可覆盖）**：禁止暴力、色情、自伤、诱导线下见面、索取个人信息。
-2. **人设层**：名字、性格、说话风格、语言水平约束。
-3. **教学层**：本课目标词/句型、当前活动、纠错策略、允许的母语比例。
-4. **会话层**：最近 6 轮对话、学习者画像（CEFR、易错音素）、本轮用户输入。
+### 3.1 GPU 容量估算
 
-示例（教学层片段）：
+| 规模 | ASR | LLM | TTS | 合计 |
+|---|---|---|---|---|
+| 500 DAU | 0.5×L20 | 1×L20 | 0.5×L20 | 2×L20（可混部） |
+| 5k DAU | 2×L20 | 3×L20 | 2×L20 | 7×L20 |
+| 1万 DAU | 3×L20 | 5×L20 | 3×L20 | 11×L20 |
 
-```
-You are YiYi, a curious little creature who speaks only {target_lang}.
-Lesson goal: greet and ask name. Target words: hello, name, nice, meet.
-Learner level: Pre-A1. Use max 8 words per sentence.
-If the learner makes an error that blocks meaning, restate the correct form
-once in your reply, then continue. Never give more than one correction per turn.
-If the learner is silent for 8 seconds, ask a simple either/or question.
-```
+假设：人均日 8 分钟语音、峰值并发 ≈ DAU×3%、LLM 14B INT8 单卡约 25–35 并发。
 
-## 4. 学习者模型
+### 3.2 延迟预算（自建，P95）
 
-| 维度 | 来源 | 用途 |
+| 阶段 | 目标 | 依据 |
 |---|---|---|
-| CEFR 等级 | 课时完成 + 测评 | 控制词汇/语速/句长 |
-| 易错音素 | 跟读评分历史 | 定向纠音与复习 |
-| 兴趣标签 | 选择的主题/角色 | 对话素材个性化 |
-| 专注时长 | 会话时长分布 | 调整课时长度与提醒 |
+| VAD 端点 | 350ms | 成人允许更长停顿 |
+| ASR partial | 120ms | GPU 流式 |
+| LLM 首 token | 250ms | vLLM + 前缀缓存 + 14B INT8 |
+| TTS 首包 | 180ms | CosyVoice2 流式 |
+| 网络/缓冲 | 100ms | jitter buffer |
+| **合计** | **≈ 1.0s** | 目标 ≤ 1.2s |
 
-模型存 PostgreSQL（结构化）+ ClickHouse（行为明细），每次会话结束增量更新。
+## 4. Prompt 架构
 
-## 5. 延迟与降级
+1. **安全层**：违法、自伤、色情、政治敏感（CN 区域更严）、诱导线下见面。
+2. **角色层**：Sam/Alex/Mia 的人设、语速、口音。
+3. **任务层**：场景目标、目标表达、评分维度、纠错策略。
+4. **学习者层**：CEFR、易错音素、历史错误、考试目标。
+5. **会话层**：最近 8 轮 + 结构化摘要。
 
-| 环节 | 正常 | 降级 |
-|---|---|---|
-| ASR | 流式云端 | 切换备用供应商 → 本地轻量模型（仅关键词） |
-| LLM | 流式小模型 | 超 3s 切脚本对话树 |
-| TTS | 流式 | 备用供应商 → 预录音频 + 文字 |
-| 网络 | WebRTC 32kbps | 16kbps + 关闭视频/动画 |
-
-降级必须对用户可见（"网络有点慢，我们换个方式"），且不丢失进度。
-
-## 6. 内容安全
+示例（考官模式）：
 
 ```
-用户语音 → ASR 文本 → 输入过滤（词表 + 分类器 + LLM 审核）
-AI 输出 → 输出过滤（同上）→ 才允许 TTS
-风险事件 → 立即终止话题 → 安全回应 → 工单 → 24h 人工复核
+You are Sam, an exam interviewer for a Chinese postgraduate English re-test.
+Speak English only, at a natural adult pace.
+Task: ask the candidate to introduce their research interest, then probe twice.
+Score pronunciation, fluency, vocabulary and coherence internally.
+After the task, give 3 concrete improvements. Do not exceed 2 corrections per turn.
 ```
 
-- 儿童模式额外规则：禁止恋爱/暴力/恐怖/政治话题；不主动询问住址、学校、电话。
-- 原始音频默认不留存；调试采样需家长同意且 7 天自动删除。
-- 监护人可查看对话摘要（脱敏）与风险提示。
+## 5. 内容安全与合规
 
-## 7. 评测体系
+- 输入/输出双向过滤：词表 + 分类器 + LLM 审核；CN 区域增加政治敏感与涉政词库。
+- **CN 生成式 AI 合规**：面向公众提供服务需完成生成式 AI 备案/安全评估；输出需按《人工智能生成合成内容标识办法》添加标识（文字/音频提示"AI 生成"）。
+- 原始录音默认不留存；用户可在设置中开启"保留 7 天用于纠音"。
+- 风险事件 24h 人工复核；提供举报入口。
+
+## 6. 评测体系
 
 | 指标 | 方法 | 目标 |
 |---|---|---|
-| ASR 词错率（儿童语音） | 标注集 500 条 | ≤ 12% |
+| ASR 词错率（中式口音英语） | 500 条标注 | ≤ 10% |
 | 首字延迟 P95 | 线上埋点 | ≤ 1.2s |
-| 对话任务完成率 | 课时目标达成 | ≥ 80% |
-| 纠错接受率 | 用户重复正确表达的比率 | ≥ 60% |
-| 安全漏检率 | 红队集 + 人工抽检 | < 0.1% |
-| 主观自然度 MOS | 内部 20 人盲测 | ≥ 4.0 |
+| 任务完成率 | 场景目标达成 | ≥ 80% |
+| 纠错接受率 | 用户复述正确率 | ≥ 65% |
+| 安全漏检率 | 红队集 | < 0.1% |
+| 主观自然度 MOS | 20 人盲测 | ≥ 4.0 |
 
-## 8. 成本优化
+## 7. 成本控制
 
-- TTS 缓存（固定句命中率目标 40%+）。
-- 上下文裁剪：只保留最近 6 轮 + 结构化摘要。
-- 分级模型：跟读判定走规则/小模型；开放对话走大模型。
-- 会话上限：免费用户每日 5 分钟，订阅用户公平使用（> 60 分钟/日限速）。
+- TTS 固定句缓存（课程句命中率目标 50%）。
+- LLM 分级：简单判定走 7B/规则，开放对话走 14B。
+- 上下文裁剪：8 轮 + 摘要。
+- 免费层每日 3 分钟，Plus 15 分钟，Pro 公平使用（>60 分钟/日限速）。
+- 按用户/场景出 token 与音频秒数成本报表。

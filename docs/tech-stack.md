@@ -1,81 +1,94 @@
-# YiYaYo 技术选型
+# YiYaYo 技术选型（v0.2）
 
-> 状态：Draft v0.1 · 对应 OpenSpec change `yiyayo-foundation`
+> 状态：Draft · 对应 `docs/planning/decisions.md` D-001～D-006
 
 ## 1. 一览
 
-| 层 | 选型 | 版本基线 | 为什么 |
+| 层 | 选型 | 版本基线 | 说明 |
 |---|---|---|---|
-| 移动端 | Flutter + Dart | 3.29 / Dart 3.7 | 单代码库双端；音频、WebRTC、离线库生态成熟；动画可控 |
-| 移动端状态 | Riverpod | 2.x | 编译期安全、易测试、无 BuildContext 依赖 |
-| 移动端本地库 | Drift (SQLite) | 2.x | 类型安全 SQL、迁移可测、支持复杂查询 |
-| 移动端实时 | flutter_webrtc + livekit_client | 最新稳定 | 与 LiveKit 服务端配套，支持 AEC/降噪 |
-| H5 / 官网 | Next.js (App Router) + TypeScript | 15.x / TS 5.x | SSG/ISR、SEO、多语言、边缘友好 |
-| 管理后台 | Next.js + shadcn/ui + TanStack Query/Table | 15.x | 与官网同栈、组件可控、表格能力强 |
-| 样式 | Tailwind CSS | 4.x | 设计令牌统一、构建产物小 |
-| 业务后端 | Go + Gin/Kratos | 1.23+ | 低内存、高并发、部署简单、招聘面广 |
-| AI 编排 | Python + FastAPI | 3.11/3.12 | AI SDK 生态、异步流式处理成熟 |
-| 实时媒体 | LiveKit (SFU) + Agent SDK | 1.x | 开源自托管、WebRTC 完整、支持 Agent 模式 |
-| 契约 | Protobuf (buf) + OpenAPI 3.1 | - | 单一事实源、破坏性变更可检测 |
-| 主库 | PostgreSQL | 16 | 事务可靠、JSONB 支持课件、分区成熟 |
-| 缓存 | Redis | 7.x | 会话、限流、配置缓存 |
-| 分析库 | ClickHouse | 24.x | 事件量大、聚合快、看板友好 |
-| 事件总线 | NATS JetStream | 2.10 | 轻量、K8s 友好、支持持久化与重放 |
-| 对象存储 | Cloudflare R2 | - | S3 兼容、无出网费、与 CDN 同厂 |
-| CDN/边缘 | Cloudflare（CDN/WAF/Turnstile/Workers/Images/Stream） | - | 一站式、规则灵活、全球节点 |
-| 容器编排 | Kubernetes（EKS/GKE/ACK）+ Helm + Kustomize | 1.30+ | 托管降低运维；overlay 管环境差异 |
-| GitOps | Argo CD | 2.x | 声明式、可审计、支持审批同步 |
-| IaC | Terraform + Terragrunt(可选) | 1.9+ | 云资源可复现 |
-| CI | GitHub Actions | - | 与代码托管一体，生态成熟 |
-| 移动发布 | Fastlane + TestFlight / Play Console | - | 自动化签名与分发 |
-| 观测 | OpenTelemetry + Prometheus + Loki + Tempo + Grafana + Sentry | - | 厂商中立，trace/metric/log 关联 |
-| 密钥 | External Secrets Operator + 云 KMS | - | 密钥不入库、可轮换 |
-| 支付 | App Store / Google Play Billing + Stripe + RevenueCat(可选) | - | 覆盖双端内购与 Web 支付 |
-| 推送 | FCM + APNs（经统一 notification 服务） | - | 双端标准通道 |
+| 移动端 | Flutter + Dart | 3.29 / 3.7 | 双端单代码库；CN/海外 flavor |
+| 移动端状态/存储 | Riverpod + Drift | 2.x | 离线优先 |
+| 实时客户端 | livekit_client + flutter_webrtc | 稳定版 | 双向语音、barge-in |
+| Web/官网 | Next.js + TypeScript | 15.x | SSG/ISR、区域化定价 |
+| 管理后台 | Next.js + shadcn/ui + TanStack | 15.x | 独立域名、MFA |
+| 业务后端 | Go + Gin/Kratos | 1.23+ | 模块化单体 |
+| AI 编排 | Python + FastAPI + LiveKit Agents | 3.11 | 流式编排、降级 |
+| ASR | SenseVoice-Small / FunASR Paraformer | 最新稳定 | 中英混说、流式 |
+| LLM | Qwen2.5-14B-Instruct（主）/ 7B（轻量） | 最新稳定 | vLLM 部署，INT8/AWQ |
+| TTS | CosyVoice2 | 最新稳定 | 流式、中英混读、多音色 |
+| 推理服务 | vLLM + Triton Inference Server | 最新稳定 | OpenAI 兼容 + 高性能 |
+| GPU | NVIDIA L20 48GB（主）/ A10 24GB（备） | - | 云上按需/预留 |
+| 编排 | Kubernetes + Helm + Kustomize + Argo CD | 1.30+ | 双区域同基线 |
+| CN 云 | 阿里云 ACK / 腾讯云 TKE | - | 按团队熟悉度二选一 |
+| 海外云 | AWS EKS / GCP GKE | - | 单区域起步 |
+| CN 边缘 | 阿里云 CDN + WAF + OSS | - | Cloudflare 不覆盖大陆 |
+| 海外边缘 | Cloudflare（CDN/WAF/R2/Turnstile） | - | 一站式 |
+| 主库 | PostgreSQL | 16 | 事务数据 |
+| 缓存 | Redis | 7.x | 会话/限流 |
+| 分析 | ClickHouse | 24.x | 行为与成本看板 |
+| 事件 | NATS JetStream | 2.10 | 轻量事件总线 |
+| 支付 | 微信/支付宝/Apple IAP/Google Play/Stripe | - | 区域路由 |
+| 观测 | OTel + Prometheus + Loki + Tempo + Grafana + Sentry | - | 区域独立 |
+| 密钥 | External Secrets + 云 KMS | - | 不入库 |
 
-## 2. 关键取舍
+## 2. 自建 vs 云 API
 
-### 2.1 为什么 Flutter 而不是 React Native
-
-| 维度 | Flutter | React Native |
+| 维度 | 自建开源 | 云 API |
 |---|---|---|
-| 音频/实时 | `flutter_webrtc` 成熟，AEC 可调 | 依赖第三方原生模块，版本耦合 |
-| UI 一致性 | 自绘引擎，双端像素一致 | 原生组件差异需额外适配 |
-| 团队复用 | Dart 需学习 | 若团队是 TS 栈更顺 |
-| Web 复用 | Flutter Web 适合学习端，不适合营销站 | RN Web 同理 |
+| 固定成本 | 高（GPU 常驻） | 低 |
+| 边际成本 | 低 | 高 |
+| 延迟可控 | 高 | 中 |
+| 数据合规 | 好（数据不出域） | 需评估 |
+| 运维 | 重（GPU、模型、扩缩容） | 轻 |
+| 质量 | 需调优 | 开箱即用 |
 
-结论：App 用 Flutter；Web 用 Next.js，各取所长，不追求"一套代码全端"。
+**结论**：开发期用云 API（快速验证），上线前切自建；低于 2k DAU 自建不划算。
 
-### 2.2 为什么 Go + Python 双后端
+## 3. 模型许可（需法务逐项确认）
 
-- Go 承担高 QPS、低延迟的业务 API（课程、进度、支付回调）。
-- Python 承担 AI 编排（流式 ASR/LLM/TTS、Prompt、内容安全），SDK 与模型生态无可替代。
-- 两者通过 gRPC/HTTP 内部通信；对外只暴露 api-server，ai-orchestrator 仅内网可达。
+| 模型 | 许可（公开信息） | 商用注意 |
+|---|---|---|
+| Qwen2.5 7B/14B/32B | Apache 2.0（多数尺寸） | 保留版权声明；确认具体版本 |
+| CosyVoice2 | Apache 2.0 | 确认权重与代码分别的许可 |
+| FunASR / SenseVoice | MIT / Apache 2.0（组件不同） | 逐个组件确认，含模型权重条款 |
 
-### 2.3 为什么先模块化单体
+禁止使用许可不明或仅限研究的权重。上线前输出一份 `docs/compliance/model-licenses.md`。
 
-MVP 团队 6–8 人，微服务会带来 3 倍以上的运维与联调成本。模块化单体（清晰的包边界 + 独立 schema）在需要时可按模块拆分，迁移成本可控。
+## 4. GPU 与容量
 
-### 2.4 为什么不直接上 Kafka
+| 模型 | 显存（INT8/AWQ） | 单卡并发（估） |
+|---|---|---|
+| Qwen2.5-14B | ~18–22GB | 25–35 |
+| Qwen2.5-7B | ~9–11GB | 50–70 |
+| SenseVoice-Small | ~2–4GB | 50–100 路流式 |
+| CosyVoice2 | ~6–10GB | 30–50 路流式 |
 
-NATS JetStream 在 < 10 万事件/秒的场景足够，运维简单（单二进制 + 少量内存）。当事件量或生态需求（Connect、Streams）上来后再迁移。
+- 1 万 DAU（人均 8 分钟、峰值 3%）约需 11×L20。
+- 可用 MIG 把 ASR/TTS 切到更小切片，提高利用率。
+- 预留 30% 峰值余量；GPU 节点用 Karpenter/集群自动扩缩。
 
-### 2.5 为什么自建 LiveKit 而不是纯云服务
+## 5. 双区域服务映射
 
-- 成本：按分钟计费的云 RTC 在 1 万 DAU 时远高于自建。
-- 可控：Agent Worker 需要与自有 ASR/TTS 深度集成。
-- 兜底：保留 LiveKit Cloud 作为区域故障时的切换目标。
+| 能力 | CN | Global |
+|---|---|---|
+| K8s | ACK / TKE | EKS / GKE |
+| 对象存储 | OSS / COS | R2 |
+| CDN | 阿里云/腾讯云 CDN | Cloudflare |
+| 短信 | 阿里云/腾讯云短信 | Twilio / SES |
+| 推送 | 厂商推送（华为/小米/OPPO/vivo）+ APNs | FCM + APNs |
+| 实名 | 运营商三要素（支付场景） | 不需要 |
+| 支付 | 微信、支付宝、IAP、安卓渠道 | Stripe、IAP、Google Play |
 
-## 3. 版本与升级策略
+## 6. 版本与升级
 
-- 运行时镜像使用 distroless，固定 digest。
-- 依赖升级由 Renovate 每周提 PR；安全补丁 48 小时内合并。
-- K8s 与云服务版本遵循 N-1 策略，每季度评估升级。
-- Flutter/Next.js 大版本升级单独开 OpenSpec change，禁止夹带业务改动。
+- 镜像 distroless、固定 digest；模型版本固定 tag + SHA256。
+- Renovate 每周升级依赖；安全补丁 48 小时内合并。
+- 模型升级单独开 OpenSpec change，需 A/B 与回滚方案。
+- K8s 与云服务遵循 N-1 策略。
 
-## 4. 禁止事项
+## 7. 禁止事项
 
-- 禁止把供应商 key 写入仓库或前端包。
-- 禁止在业务代码中直接调用 ASR/LLM/TTS SDK（必须经适配层）。
-- 禁止绕过 `packages/contracts` 手写客户端模型。
-- 禁止在生产环境使用 `latest` 镜像或未固定版本的 Helm chart。
+- 禁止在业务代码直接调用模型 SDK（必须经 `ai-orchestrator` 适配层）。
+- 禁止把模型权重提交到 Git（走对象存储 + 版本清单）。
+- 禁止生产使用 `latest` 镜像或未固定模型版本。
+- 禁止跨区域传输用户原始数据（含录音、转写）。
